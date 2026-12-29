@@ -2,8 +2,6 @@
 
 Shieldmates adds a small party board to your screen and lets you pick one ally as your target: by hotkey, by aiming at them, by cycling through the group, or by jumping to whoever is most hurt. Other mods can read your choice, so a healing or command mod can act on the ally you picked.
 
-**Status: in development.** Nothing here is released yet.
-
 ## Features
 
 - A board in the top left corner with up to eight allies: name, health, magicka and stamina (the last two for the first four), and whether they are down, bleeding out, fighting or far away.
