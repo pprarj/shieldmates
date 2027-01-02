@@ -50,6 +50,18 @@ Bool Property OutlineEnabled = True Auto
 ; changing any of these.
 Int Property BoardX = 28 Auto
 Int Property BoardY = 28 Auto
+; An older save keeps the column. X is measured from the screen center.
+; A positive vertical offset raises the cards from their starting position.
+Bool Property BoardSideBySide Auto
+Int Property BoardSideX Auto
+Int Property BoardSideUp Auto
+; Hold the active layout for a whole pass, even if the menu changes meanwhile.
+Bool DrawSide
+; 0 Classic, 1 Banner, 2 Watch. An older save starts in Classic.
+Int Property BoardStyle Auto
+; Off in older saves. Position keys always follow the position.
+Bool Property BoardPositions Auto
+Int DrawStyle
 Int Property BoardScale = 100 Auto
 Int Property HighlightColor = 0x5AC8FF Auto
 ; Who draws the board: 0 whoever is there, a web page first; 1 Magelight UI or
@@ -95,6 +107,10 @@ Bool Property FollowTDMLock = True Auto
 ; switch in the save; this is what the menu shows.
 Bool Property IncludeSummons = False Auto
 
+; Kept for older saves only. D093 retires this switch.
+; Manual exclusions still belong to Lodestone's co-save.
+Bool Property FamilyFilterOff Auto
+
 ;--------------------------------------------------------------
 ; State
 ;--------------------------------------------------------------
@@ -135,6 +151,11 @@ Bool MenusReady
 Int BoardWait
 ; Turns that send everything, not only the status.
 Int BoardFull
+Actor[] BoardActors
+String[] BoardLabels
+Int LevelWait
+Bool LabelsArePositions
+Bool ReadPetLevels
 Bool BoardBusy
 Bool BoardDirty
 ; Hidden only because nobody is fighting: nothing announces a fight, so look.
@@ -161,6 +182,7 @@ Float[] EffectPlaces
 Actor[] PortraitActors
 String[] PortraitDraw
 String[] PortraitSent
+Bool[] PortraitSpiders
 
 ; The menus that pause the game or cover the screen, and which are open.
 String[] MenuNames
@@ -218,6 +240,9 @@ EndFunction
 ; Called at start and again after every load: claims, event registrations and
 ; the TDM switch do not survive a load.
 Function Setup()
+	Log("setup version=1.1.0 round=G6e")
+	; Recheck on every load, never during a status update.
+	ReadPetLevels = Game.IsPluginInstalled("Beastmaster.esp") && SettingsAvailable()
 	If !ModifiersReady
 		FillModifiers()
 	EndIf
@@ -242,12 +267,30 @@ Function Setup()
 	RegisterForModEvent("SHM_Cursor", "OnCursor")
 	RegisterForModEvent("SHM_RowClick", "OnRowClick")
 	Lodestone.RegisterForGroupSelection(Self)
+	ApplyFamilyFilter()
 	RefreshTDM()
 	RefreshTrueHUD()
 	SetupBoard()
 	; A load restores the selection without an event: draw it again.
 	OutlineForce = True
 	RefreshOutline()
+EndFunction
+
+Bool Function GroupFiltersAvailable()
+	; Parallel builds can have a higher version without the group API.
+	Return Lodestone.WebUIHasCapability("group-filter")
+EndFunction
+
+; The switch in Lodestone resets between saves. Apply it on every load.
+Function ApplyFamilyFilter()
+	FamilyFilterOff = False
+	Int version = Lodestone.GetVersion()
+	If GroupFiltersAvailable()
+		Lodestone.GroupSetFamilyFilter(True)
+		Log("group lodestone=" + version + " filters=available family=True")
+	Else
+		Log("group lodestone=" + version + " filters=unavailable need=group-filter")
+	EndIf
 EndFunction
 
 Function RefreshTDM()
@@ -549,6 +592,11 @@ Bool Function SaveSettings()
 	SHM_Settings.Write("x", BoardX)
 	SHM_Settings.Write("y", BoardY)
 	SHM_Settings.Write("scale", BoardScale)
+	SHM_Settings.Write("positions", BoardPositions as Int)
+	SHM_Settings.Write("style", BoardStyle)
+	SHM_Settings.Write("side", BoardSideBySide as Int)
+	SHM_Settings.Write("side_x", BoardSideX)
+	SHM_Settings.Write("side_up", BoardSideUp)
 	If !SHM_Settings.Commit()
 		Log("settings save=failed")
 		Return False
@@ -585,6 +633,13 @@ Int Function LoadSettings(Bool abApply)
 	BoardX = SavedNumber("x", BoardX, 0, 1900)
 	BoardY = SavedNumber("y", BoardY, 0, 1000)
 	BoardScale = SavedNumber("scale", BoardScale, 50, 200)
+	BoardPositions = SavedSwitch("positions", BoardPositions)
+	Int oldStyle = BoardStyle
+	BoardStyle = SavedNumber("style", BoardStyle, 0, 2)
+	Bool oldSide = BoardSideBySide
+	BoardSideBySide = SavedSwitch("side", BoardSideBySide)
+	BoardSideX = SavedNumber("side_x", BoardSideX, -900, 900)
+	BoardSideUp = SavedNumber("side_up", BoardSideUp, -110, 800)
 	Int oldRenderer = BoardRenderer
 	BoardRenderer = SavedNumber("renderer", BoardRenderer, 0, 2)
 	Int keptCount = LoadKeys(abApply)
@@ -592,11 +647,12 @@ Int Function LoadSettings(Bool abApply)
 		Lodestone.GroupSetIncludeSummons(IncludeSummons)
 	EndIf
 	If abApply
+		ApplyFamilyFilter()
 		RefreshTDM()
 		RefreshTrueHUD()
 		RefreshOutline()
 		RefreshHideOwn()
-		If BoardRenderer != oldRenderer
+		If BoardRenderer != oldRenderer || BoardSideBySide != oldSide || BoardStyle != oldStyle
 			RestartBoard()
 		Else
 			RefreshBoard()
@@ -1053,6 +1109,9 @@ EndFunction
 
 ; Only a pass calls this, so no other pass is half way through the old board.
 Function StartBoard()
+	If BoardStyle < 0 || BoardStyle > 2
+		BoardStyle = 0
+	EndIf
 	ForgetPortraits()
 	BoardShown = False
 	BoardHiddenBy = ""
@@ -1149,15 +1208,16 @@ Function BoardPass()
 		BoardFull = 3
 	EndIf
 	Bool sendAll = BoardFull > 0
+	Actor[] members = Lodestone.GroupGetMembers()
 	If sendAll
 		BoardFull -= 1
 		SendConfig()
-		SendNames()
-		SendSelected()
+		SendSelectedFor(members)
 	EndIf
 	; Before the status, which settles who came in and who changed hands.
+	SendLabels(members, sendAll)
 	SendEffects(status, sendAll)
-	SendPortraits(status, sendAll)
+	SendPortraitsFor(status, sendAll, members)
 	SendStatus(status)
 	If !BoardShown
 		BoardShown = ShowPanel()
@@ -1176,6 +1236,8 @@ Function HideBoard(Int aiViewState, String asReason, String asName = "")
 	BoardShown = False
 	String hidden = asReason + asName
 	If BoardHiddenBy != hidden
+		; Release the previous references once on hide, using a typed array.
+		BoardActors = new Actor[8]
 		BoardHiddenBy = hidden
 		If asName != ""
 			Log("board=hidden reason=" + asReason + " name=" + asName)
@@ -1244,7 +1306,9 @@ Function ChooseEngine()
 	If BoardEngine != 1 && Lodestone.WebUIGetViewState("SHM_Board") >= 0
 		Lodestone.WebUIDestroyView("SHM_Board")
 	EndIf
-	If BoardEngine != 2 && Lodestone.HudDrawGetState("SHM_BoardDrawn") >= 0
+	; HudDrawCreate keeps a panel by id across loads, even with another path.
+	; A save can carry a different layout from the one still in the engine.
+	If Lodestone.HudDrawGetState("SHM_BoardDrawn") >= 0
 		Lodestone.HudDrawDestroy("SHM_BoardDrawn")
 	EndIf
 	Bool made = True
@@ -1252,7 +1316,16 @@ Function ChooseEngine()
 		made = Lodestone.WebUICreateHudView("SHM_Board", "Shieldmates/index.html")
 	ElseIf BoardEngine == 2
 		SetupDrawn()
-		made = Lodestone.HudDrawCreate("SHM_BoardDrawn", "SKSE/Plugins/Shieldmates/board.json")
+		String file = "SKSE/Plugins/Shieldmates/board"
+		If DrawStyle == 1
+			file += "-banner"
+		ElseIf DrawStyle == 2
+			file += "-watch"
+		EndIf
+		If DrawSide
+			file += "-side"
+		EndIf
+		made = Lodestone.HudDrawCreate("SHM_BoardDrawn", file + ".json")
 	EndIf
 	If !made
 		Log("board=failed engine=" + BoardEngine)
@@ -1298,11 +1371,130 @@ Function SendConfig()
 	EndIf
 EndFunction
 
+; A save can resume an earlier board update between any two calls.
+; Keep the original entry points and arities for those suspended stacks.
+; New updates pass a single snapshot to the helpers below.
 Function SendNames()
 	If BoardEngine == 2
 		SendDrawnNames()
 	Else
 		SendPageNames()
+	EndIf
+EndFunction
+
+Function SendDrawnNames()
+	SendDrawnNamesFor(Lodestone.GroupGetMembers())
+EndFunction
+
+Function SendPageNames()
+	SendPageNamesFor(Lodestone.GroupGetMembers())
+EndFunction
+
+Function SendPortraits(Float[] afStatus, Bool abAll)
+	SendPortraitsFor(afStatus, abAll, Lodestone.GroupGetMembers())
+EndFunction
+
+; Use the same group snapshot as the portraits. Compare actors, not names or
+; levels. Even two identical captions may belong to different allies.
+Function SendLabels(Actor[] akMembers, Bool abAll)
+	Bool reset = BoardActors.Length != 8 || !BoardShown
+	If reset
+		BoardActors = new Actor[8]
+		BoardLabels = new String[8]
+	EndIf
+	Bool swapped = reset
+	Int position = 0
+	While position < 8
+		Actor member = None
+		If position < akMembers.Length
+			member = akMembers[position]
+		EndIf
+		If member != BoardActors[position]
+			swapped = True
+			BoardActors[position] = member
+			If BoardEngine == 2
+				DrawJump[position] = True
+			EndIf
+		EndIf
+		position += 1
+	EndWhile
+	If abAll || swapped
+		If BoardEngine == 2
+			SendDrawnNamesFor(BoardActors)
+		Else
+			SendPageNamesFor(BoardActors)
+		EndIf
+	EndIf
+	; Ten visible updates are about five seconds. No level calls while hidden
+	; or showing positions, and no extra calls for repeated full page sends.
+	If !BoardPositions
+		LevelWait -= 1
+	EndIf
+	Bool send = abAll || swapped
+	If swapped || BoardPositions != LabelsArePositions || (!BoardPositions && LevelWait <= 0)
+		LabelsArePositions = BoardPositions
+		LevelWait = 10
+		position = 0
+		While position < 8
+			String label = BoardLabel(BoardActors[position], position)
+			If BoardLabels[position] != label
+				BoardLabels[position] = label
+				send = True
+			EndIf
+			position += 1
+		EndWhile
+	EndIf
+	If send
+		SendLevels()
+	EndIf
+EndFunction
+
+String Function BoardLabel(Actor akMember, Int aiPosition)
+	If LabelsArePositions
+		Return "" + (aiPosition + 1)
+	EndIf
+	If akMember != None
+		Int level = 0
+		If ReadPetLevels
+			level = SHM_Settings.PetLevel(akMember)
+		EndIf
+		If level < 1 || level > 65535
+			level = akMember.GetLevel()
+		EndIf
+		If level > 0 && level <= 65535
+			Return "" + level
+		EndIf
+	EndIf
+	Return "?"
+EndFunction
+
+Function SendLevels()
+	Int position = 0
+	If BoardEngine == 2
+		String[] keys = new String[8]
+		String[] sizes = new String[16]
+		Float[] values = new Float[16]
+		While position < 8
+			keys[position] = "level" + (position + 1)
+			sizes[position] = "extra" + (position + 1)
+			sizes[position + 8] = "wide" + (position + 1)
+			Int extra = StringUtil.GetLength(BoardLabels[position]) - 2
+			If extra > 0
+				values[position] = extra
+				values[position + 8] = 1.0
+			EndIf
+			position += 1
+		EndWhile
+		Lodestone.HudDrawSetFloats("SHM_BoardDrawn", sizes, values, True)
+		Lodestone.HudDrawSetTexts("SHM_BoardDrawn", keys, BoardLabels)
+	Else
+		String text = BoardLabels[0]
+		position = 1
+		While position < 8
+			text += "," + BoardLabels[position]
+			position += 1
+		EndWhile
+		Lodestone.WebUICall("SHM_Board", "SHM_Levels", text)
 	EndIf
 EndFunction
 
@@ -1362,11 +1554,10 @@ EndFunction
 ;--------------------------------------------------------------
 ; Portraits. Live Portraits makes the picture and Lodestone hands it
 ; over; there is no event when it is ready, so each pass asks again.
-; Only the four large rows have one. Without one the row shows its number.
+; Only the four large rows have one. The number stays when the face arrives.
 ;--------------------------------------------------------------
 
-; The faces can take the place of the numbers: the option is on and what draws
-; the board can show one.
+; Portraits need both the option and support in the current board.
 Bool Function PortraitsUsable()
 	If !PortraitsOn || BoardEngine == 0
 		Return False
@@ -1403,11 +1594,26 @@ Function ForgetPortraits()
 	PortraitActors = new Actor[4]
 	PortraitDraw = new String[4]
 	PortraitSent = new String[4]
+	PortraitSpiders = new Bool[4]
+EndFunction
+
+; Skyrim.esm: Frostbite Spider, Large and Giant. A texture can be ready yet
+; transparent when there is no head to frame. Check the race only on entry.
+Bool Function IsFrostSpider(Actor akActor)
+	If akActor == None
+		Return False
+	EndIf
+	Race kind = akActor.GetRace()
+	If kind == None
+		Return False
+	EndIf
+	Int id = kind.GetFormID()
+	Return id == 0x0131F8 || id == 0x053477 || id == 0x04E507
 EndFunction
 
 ; Asks for the portraits of the first four, drops those nobody wants any more and
 ; sends the board the faces that are ready. Everything is sent again when abAll.
-Function SendPortraits(Float[] afStatus, Bool abAll)
+Function SendPortraitsFor(Float[] afStatus, Bool abAll, Actor[] members)
 	Bool changed = abAll
 	If PortraitActors.Length != 4
 		PortraitActors = new Actor[4]
@@ -1415,8 +1621,12 @@ Function SendPortraits(Float[] afStatus, Bool abAll)
 		PortraitSent = new String[4]
 		changed = True
 	EndIf
+	Bool first = PortraitSpiders.Length != 4
+	If first
+		PortraitSpiders = new Bool[4]
+		changed = True
+	EndIf
 	Bool usable = PortraitsUsable()
-	Actor[] members = Lodestone.GroupGetMembers()
 	Actor[] wanted = new Actor[4]
 	Int position = 0
 	While position < 4
@@ -1435,8 +1645,13 @@ Function SendPortraits(Float[] afStatus, Bool abAll)
 		If before != None && PositionOf(wanted, before) < 0
 			Lodestone.LivePortraitRelease(view, before)
 		EndIf
-		If before != wanted[position]
+		If first || before != wanted[position]
 			PortraitDraw[position] = ""
+			Bool spider = IsFrostSpider(wanted[position])
+			If PortraitSpiders[position] != spider
+				PortraitSpiders[position] = spider
+				changed = True
+			EndIf
 		EndIf
 		position += 1
 	EndWhile
@@ -1480,18 +1695,25 @@ String Function PortraitFace(String asView, Actor akActor, Int aiPosition)
 	Return Lodestone.LivePortraitGetUrl(akActor)
 EndFunction
 
-; The picture first, then the number that shows it: the diamond is put away only
-; when there is a face to take its place.
+; The frame covers a picture or an emblem. A ready texture keeps a smaller
+; emblem underneath, so a centered portrait can cover it completely.
 Function SendDrawnPortraits(String[] asFaces)
 	String[] pictureKeys = new String[4]
-	String[] keys = new String[4]
-	Float[] numbers = new Float[4]
+	String[] keys = new String[8]
+	Float[] numbers = new Float[8]
 	Int position = 0
 	While position < 4
 		pictureKeys[position] = "portrait" + (position + 1)
 		keys[position] = "face" + (position + 1)
-		If asFaces[position] != ""
+		keys[position + 4] = "spider" + (position + 1)
+		If asFaces[position] != "" || PortraitSpiders[position]
 			numbers[position] = 1.0
+		EndIf
+		If PortraitSpiders[position]
+			numbers[position + 4] = 1.0
+			If asFaces[position] == ""
+				numbers[position + 4] = 2.0
+			EndIf
 		EndIf
 		position += 1
 	EndWhile
@@ -1501,16 +1723,22 @@ EndFunction
 
 ; The page gets the four addresses and puts them in the picture of its rows.
 Function SendPageFaces(String[] asFaces)
+	String spiders = "" + (PortraitSpiders[0] as Int) + "," + (PortraitSpiders[1] as Int)
+	spiders += "," + (PortraitSpiders[2] as Int) + "," + (PortraitSpiders[3] as Int)
+	Lodestone.WebUICall("SHM_Board", "SHM_Spiders", spiders)
 	String text = asFaces[0] + "\t" + asFaces[1] + "\t" + asFaces[2] + "\t" + asFaces[3]
 	Lodestone.WebUICall("SHM_Board", "SHM_Portraits", text)
 EndFunction
 
 Function SendSelected()
+	SendSelectedFor(Lodestone.GroupGetMembers())
+EndFunction
+
+Function SendSelectedFor(Actor[] members)
 	Int position = -1
 	Actor selected = Lodestone.GroupGetSelected()
 	String name = "none"
 	If selected != None
-		Actor[] members = Lodestone.GroupGetMembers()
 		position = PositionOf(members, selected)
 		name = selected.GetDisplayName()
 	EndIf
@@ -1534,6 +1762,7 @@ EndFunction
 ; change the case of a literal word.
 Function SendPageConfig()
 	String text = BoardX + "," + BoardY + "," + BoardScale + "," + HighlightColor + "," + FarDistance
+	text += "," + (BoardSideBySide as Int) + "," + BoardSideX + "," + BoardSideUp + "," + BoardStyle
 	Lodestone.WebUICall("SHM_Board", "SHM_Config", text)
 EndFunction
 
@@ -1569,8 +1798,7 @@ Function SendPageEffects()
 EndFunction
 
 ; Names are free text, so they are joined with a tab and lose any tab of theirs.
-Function SendPageNames()
-	Actor[] members = Lodestone.GroupGetMembers()
+Function SendPageNamesFor(Actor[] members)
 	String text = ""
 	Int position = 0
 	While position < 8
@@ -1609,7 +1837,13 @@ EndFunction
 ; is low, which icon wins - is worked out here, with the same rules.
 Function SetupDrawn()
 	String[] fields = new String[12]
-	fields[0] = "y"
+	DrawSide = BoardSideBySide
+	DrawStyle = BoardStyle
+	If DrawSide
+		fields[0] = "x"
+	Else
+		fields[0] = "y"
+	EndIf
 	fields[1] = "health"
 	fields[2] = "trail"
 	fields[3] = "magicka"
@@ -1621,8 +1855,15 @@ Function SetupDrawn()
 	fields[9] = "low"
 	fields[10] = "hurt"
 	fields[11] = "shown"
-	DrawKeys = new String[96]
-	DrawValues = new Float[96]
+	; Only a wrapping column needs a second coordinate. Keep the twelve
+	; fields of each position together, append its horizontal offset.
+	If DrawStyle > 0 && !DrawSide
+		DrawKeys = new String[104]
+		DrawValues = new Float[104]
+	Else
+		DrawKeys = new String[96]
+		DrawValues = new Float[96]
+	EndIf
 	DrawNames = new String[8]
 	DrawJump = new Bool[8]
 	EffectKinds = new Int[128]
@@ -1631,6 +1872,10 @@ Function SetupDrawn()
 	Int index = 0
 	While index < 96
 		DrawKeys[index] = fields[index % 12] + (index / 12 + 1)
+		index += 1
+	EndWhile
+	While index < DrawKeys.Length
+		DrawKeys[index] = "x" + (index - 95)
 		index += 1
 	EndWhile
 EndFunction
@@ -1643,9 +1888,15 @@ Function SendDrawnConfig()
 	numbers[0] = size
 	; The layout grows with the scale and the distance from the corner must not.
 	keys[1] = "left"
-	numbers[1] = BoardX / size
 	keys[2] = "top"
-	numbers[2] = BoardY / size
+	If DrawSide
+		numbers[1] = BoardSideX / size
+		Float base = -110.0 - BoardSideUp
+		numbers[2] = base / size
+	Else
+		numbers[1] = BoardX / size
+		numbers[2] = BoardY / size
+	EndIf
 	Lodestone.HudDrawSetFloats("SHM_BoardDrawn", keys, numbers, True)
 
 	Int red = Math.LogicalAnd(Math.RightShift(HighlightColor, 16), 255)
@@ -1674,8 +1925,7 @@ String Function HexByte(Int aiValue)
 EndFunction
 
 ; A place that emptied keeps the name while it fades.
-Function SendDrawnNames()
-	Actor[] members = Lodestone.GroupGetMembers()
+Function SendDrawnNamesFor(Actor[] members)
 	String[] keys = new String[8]
 	Int position = 0
 	While position < 8
@@ -1693,12 +1943,91 @@ Function SendDrawnNames()
 		position += 1
 	EndWhile
 	Lodestone.HudDrawSetTexts("SHM_BoardDrawn", keys, DrawNames)
+	If DrawStyle > 0
+		String[] initials = new String[8]
+		String[] symbols = new String[8]
+		Float[] runes = new Float[8]
+		position = 0
+		While position < 8
+			keys[position] = "initial" + (position + 1)
+			symbols[position] = "rune" + (position + 1)
+			initials[position] = BoardInitial(DrawNames[position])
+			If initials[position] == ""
+				runes[position] = 1.0
+			EndIf
+			position += 1
+		EndWhile
+		Lodestone.HudDrawSetTexts("SHM_BoardDrawn", keys, initials)
+		Lodestone.HudDrawSetFloats("SHM_BoardDrawn", symbols, runes, True)
+	EndIf
+EndFunction
+
+; Never split a non-ASCII name. The diamond needs no font glyph.
+; Keep the full name for the caption on both styles.
+String Function BoardInitial(String asName)
+	If asName == ""
+		Return ""
+	EndIf
+	Int code = StringUtil.AsOrd(asName)
+	If code >= 97 && code <= 122
+		code -= 32
+	EndIf
+	If (code >= 65 && code <= 90) || (code >= 48 && code <= 57)
+		Return StringUtil.AsChar(code)
+	EndIf
+	Return ""
+EndFunction
+
+; The center of the first card is half the span of the centers to the left.
+Float Function FirstCard(Float[] afStatus, Int aiStart)
+	Int position = aiStart
+	Int count = 0
+	While position < aiStart + 4
+		If Math.LogicalAnd(afStatus[position * 5 + 3] as Int, 1) != 0
+			count += 1
+		EndIf
+		position += 1
+	EndWhile
+	If DrawStyle == 1
+		Return 9.0 - count * 67.0
+	ElseIf DrawStyle == 2
+		Return 9.0 - count * 49.0
+	EndIf
+	Return 6.0 - count * 126.0
+EndFunction
+
+Int Function ColumnCapacity()
+	If DrawStyle == 2
+		If BoardScale <= 110
+			Return 6
+		ElseIf BoardScale <= 130
+			Return 5
+		EndIf
+		Return 4
+	EndIf
+	If BoardScale <= 120
+		Return 4
+	EndIf
+	Return 3
 EndFunction
 
 Function SendDrawnStatus(Float[] afStatus)
-	Float top = 0.0
+	Float offset = 0.0
+	Float across = 0.0
+	Int perColumn = 0
+	Int occupied = 0
+	If DrawStyle > 0 && !DrawSide
+		perColumn = ColumnCapacity()
+		offset = 42.0
+		If DrawStyle == 2
+			across = 32.0
+		EndIf
+	EndIf
 	Int position = 0
 	While position < 8
+		If DrawSide && (position == 0 || position == 4)
+			offset = FirstCard(afStatus, position)
+		EndIf
 		Int slot = position * 5
 		Int at = position * 12
 		Int flags = afStatus[slot + 3] as Int
@@ -1718,7 +2047,10 @@ Function SendDrawnStatus(Float[] afStatus)
 			ElseIf Math.LogicalAnd(flags, 8) != 0
 				urgent = 1
 			EndIf
-			DrawValues[at] = top
+			DrawValues[at] = offset
+			If perColumn > 0
+				DrawValues[96 + position] = across
+			EndIf
 			DrawValues[at + 1] = Fraction(afStatus[slot])
 			DrawValues[at + 2] = DrawValues[at + 1]
 			DrawValues[at + 3] = Fraction(afStatus[slot + 1])
@@ -1737,10 +2069,31 @@ Function SendDrawnStatus(Float[] afStatus)
 				PlaceRow(at)
 			EndIf
 			DrawJump[position] = False
-			If position < 4
-				top += 57.0
+			If perColumn > 0
+				occupied += 1
+				If occupied == perColumn
+					occupied = 0
+					offset = 42.0
+					If DrawStyle == 1
+						across += 144.0
+					Else
+						across += 152.0
+					EndIf
+				ElseIf DrawStyle == 1
+					offset += 212.0
+				Else
+					offset += 156.0
+				EndIf
+			ElseIf DrawStyle == 1
+				offset += 134.0
+			ElseIf DrawStyle == 2
+				offset += 98.0
+			ElseIf DrawSide
+				offset += 252.0
+			ElseIf position < 4
+				offset += 57.0
 			Else
-				top += 34.0
+				offset += 34.0
 			EndIf
 		EndIf
 		position += 1
@@ -1757,8 +2110,44 @@ Function SendDrawnEffects(Int aiPosition)
 	Bool jumps = !BoardShown || DrawJump[aiPosition] || DrawValues[aiPosition * 12 + 11] == 0.0
 	String row = "x" + (aiPosition + 1)
 	Float step = 22.0
+	Float start = 300.0
 	If aiPosition > 3
 		step = 15.0
+	EndIf
+	If DrawSide
+		start = 0.0
+	EndIf
+	; One centered line for up to four icons. For more, lift the helpful
+	; ones and center each kind independently, including on a Watch seal.
+	Float badStart = 0.0
+	Bool split = False
+	If DrawStyle > 0
+		Int good = 0
+		Int bad = 0
+		Int scan = 0
+		While scan < 8
+			If EffectsSent[aiPosition * 8 + scan] > 0
+				If scan < 4
+					good += 1
+				Else
+					bad += 1
+				EndIf
+			EndIf
+			scan += 1
+		EndWhile
+		Float center = 58.0
+		If DrawStyle == 2
+			center = 40.0
+		EndIf
+		split = good + bad > 4
+		If split
+			start = center + 1.0 - 10.0 * good
+			badStart = center + 1.0 - 10.0 * bad
+			PlaceEffect("goodY" + (aiPosition + 1), -42.0)
+		Else
+			start = center + 1.0 - 10.0 * (good + bad)
+			PlaceEffect("goodY" + (aiPosition + 1), -22.0)
+		EndIf
 	EndIf
 	Bool[] wasLit = new Bool[16]
 	Int slot = 0
@@ -1769,12 +2158,26 @@ Function SendDrawnEffects(Int aiPosition)
 	EndWhile
 	Int index = 0
 	While index < 8
+		If DrawStyle > 0 && index == 4 && split
+			start = badStart
+		ElseIf DrawStyle == 0 && DrawSide && index == 4
+			If aiPosition > 3
+				start = 182.0
+			Else
+				start = 154.0
+			EndIf
+		EndIf
 		Int kind = EffectsSent[aiPosition * 8 + index]
 		If kind > 0
 			slot = FindEffectSlot(first, (index / 4) * 8, kind, wasLit)
 			EffectKinds[first + slot] = kind
 			EffectLit[first + slot] = True
-			EffectPlaces[first + slot] = 300.0 + (index % 4) * step
+			If DrawStyle > 0
+				EffectPlaces[first + slot] = start
+				start += 20.0
+			Else
+				EffectPlaces[first + slot] = start + (index % 4) * step
+			EndIf
 			If !wasLit[slot] && !jumps
 				PlaceEffect("place" + slot + row, EffectPlaces[first + slot])
 			EndIf
@@ -1833,6 +2236,13 @@ EndFunction
 Function PlaceRow(Int aiFirst)
 	String[] keys = new String[6]
 	Float[] numbers = new Float[6]
+	If DrawStyle > 0 && !DrawSide
+		keys = new String[7]
+		numbers = new Float[7]
+		Int extra = 96 + aiFirst / 12
+		keys[6] = DrawKeys[extra]
+		numbers[6] = DrawValues[extra]
+	EndIf
 	Int index = 0
 	While index < 6
 		keys[index] = DrawKeys[aiFirst + index]

@@ -8,15 +8,26 @@ SHM_Main Property Main Auto
 Int[] KeyOptions
 Int[] ModifierOptions
 Int[] MemberOptions
+Int[] ManageOptions
+Actor[] Listed
+; Reserved for old saves. Never assigned a control.
+Int OptionFamily
+Int OptionPrevious
+Int OptionNext
+Int IgnoredStart
+Bool Restoring
 Int OptionSummons
 Int OptionTDM
 Int OptionShow
 Int OptionCombat
 Int OptionEffects
+Int OptionPositions
 Int OptionPortraits
 Int OptionHideOwn
 Int OptionOutline
 Int OptionTrueHUD
+Int OptionStyle
+Int OptionSide
 Int OptionX
 Int OptionY
 Int OptionScale
@@ -26,7 +37,7 @@ Int OptionSave
 Int OptionLoad
 
 Int Function GetVersion()
-	Return 2
+	Return 3
 EndFunction
 
 Event OnConfigInit()
@@ -40,16 +51,22 @@ Event OnVersionUpdate(Int aiVersion)
 EndEvent
 
 Function SetPages()
-	Pages = new String[4]
+	Pages = new String[5]
 	Pages[0] = "$SHM_PageSelection"
 	Pages[1] = "$SHM_PageKeys"
 	Pages[2] = "$SHM_PageBoard"
 	Pages[3] = "$SHM_PageGroup"
+	Pages[4] = "$SHM_PageIgnored"
 EndFunction
 
 ;--------------------------------------------------------------
 ; Pages
 ;--------------------------------------------------------------
+
+Event OnConfigClose()
+	Listed = new Actor[16]
+	IgnoredStart = 0
+EndEvent
 
 Event OnPageReset(String asPage)
 	ForgetOptions()
@@ -64,6 +81,8 @@ Event OnPageReset(String asPage)
 		BoardOptions()
 	ElseIf asPage == "$SHM_PageGroup"
 		GroupOptions()
+	ElseIf asPage == "$SHM_PageIgnored"
+		IgnoredOptions()
 	Else
 		SelectionOptions()
 	EndIf
@@ -84,15 +103,29 @@ Function ForgetOptions()
 		MemberOptions[index] = -1
 		index += 1
 	EndWhile
+	Listed = new Actor[16]
+	Restoring = False
+	ManageOptions = new Int[16]
+	index = 0
+	While index < 16
+		ManageOptions[index] = -1
+		index += 1
+	EndWhile
+	OptionFamily = -1
+	OptionPrevious = -1
+	OptionNext = -1
 	OptionSummons = -1
 	OptionTDM = -1
 	OptionShow = -1
 	OptionCombat = -1
+	OptionPositions = -1
 	OptionEffects = -1
 	OptionPortraits = -1
 	OptionHideOwn = -1
 	OptionOutline = -1
 	OptionTrueHUD = -1
+	OptionStyle = -1
+	OptionSide = -1
 	OptionX = -1
 	OptionY = -1
 	OptionScale = -1
@@ -142,6 +175,8 @@ Function BoardOptions()
 	AddHeaderOption("$SHM_HeaderBoard")
 	OptionShow = AddToggleOption("$SHM_Show", !Main.BoardOff)
 	OptionCombat = AddToggleOption("$SHM_CombatOnly", Main.BoardCombatOnly)
+	OptionStyle = AddMenuOption("$SHM_Style", StyleLabel(Main.BoardStyle))
+	OptionPositions = AddToggleOption("$SHM_Positions", Main.BoardPositions)
 	OptionEffects = AddToggleOption("$SHM_Effects", !Main.BoardEffectsOff)
 	; Off, and dimmed, where nobody can make a portrait.
 	OptionPortraits = AddToggleOption("$SHM_Portraits", Main.PortraitsOn && Lodestone.LivePortraitAvailable(), FlagFor(Lodestone.LivePortraitAvailable()))
@@ -150,8 +185,14 @@ Function BoardOptions()
 
 	SetCursorPosition(1)
 	AddHeaderOption("$SHM_HeaderPlace")
-	OptionX = AddSliderOption("$SHM_PosX", Main.BoardX, "{0}")
-	OptionY = AddSliderOption("$SHM_PosY", Main.BoardY, "{0}")
+	OptionSide = AddToggleOption("$SHM_Side", Main.BoardSideBySide)
+	If Main.BoardSideBySide
+		OptionX = AddSliderOption("$SHM_SideX", Main.BoardSideX, "{0}")
+		OptionY = AddSliderOption("$SHM_SideUp", Main.BoardSideUp, "{0}")
+	Else
+		OptionX = AddSliderOption("$SHM_PosX", Main.BoardX, "{0}")
+		OptionY = AddSliderOption("$SHM_PosY", Main.BoardY, "{0}")
+	EndIf
 	OptionScale = AddSliderOption("$SHM_Scale", Main.BoardScale, "{0}%")
 	OptionRenderer = AddMenuOption("$SHM_Renderer", RendererLabel(Main.BoardRenderer))
 	If Main.BoardEngine == 0
@@ -160,7 +201,7 @@ Function BoardOptions()
 EndFunction
 
 Function GroupOptions()
-	Actor[] members = Lodestone.GroupGetMembers()
+	Listed = Lodestone.GroupGetMembers()
 	AddHeaderOption("$SHM_HeaderFirstFour")
 	Int position = 0
 	While position < 8
@@ -169,8 +210,8 @@ Function GroupOptions()
 			AddHeaderOption("$SHM_HeaderLastFour")
 		EndIf
 		Actor member = None
-		If position < members.Length
-			member = members[position]
+		If position < Listed.Length
+			member = Listed[position]
 		EndIf
 		If member != None
 			MemberOptions[position] = AddMenuOption(PositionLabel(position), member.GetDisplayName())
@@ -179,6 +220,126 @@ Function GroupOptions()
 		EndIf
 		position += 1
 	EndWhile
+	SetCursorPosition(10)
+	If !Main.GroupFiltersAvailable()
+		AddTextOption("$SHM_FilterMissing", "", OPTION_FLAG_DISABLED)
+		Return
+	EndIf
+	SetCursorPosition(12)
+	AddHeaderOption("$SHM_IgnoreHere")
+	position = 0
+	While position < 16 && position < Listed.Length
+		If position == 8
+			SetCursorPosition(13)
+			AddHeaderOption("$SHM_Others")
+		EndIf
+		If Listed[position] != None
+			ManageOptions[position] = AddTextOption("" + (position + 1) + ". " + Listed[position].GetDisplayName(), "$SHM_Ignore")
+		EndIf
+		position += 1
+	EndWhile
+EndFunction
+
+; Keep 16 references at most while the menu is open. Eight per column
+; leave room for the heading and both buttons even with a full list.
+Function IgnoredOptions()
+	If !Main.GroupFiltersAvailable()
+		AddTextOption("$SHM_FilterMissing", "", OPTION_FLAG_DISABLED)
+		Return
+	EndIf
+	Actor[] ignored = Lodestone.GroupGetIgnored()
+	Int count = ignored.Length
+	If count == 0
+		IgnoredStart = 0
+		AddTextOption("$SHM_NoneIgnored", "", OPTION_FLAG_DISABLED)
+		Return
+	EndIf
+	If IgnoredStart >= count
+		Int last = count - 1
+		IgnoredStart = (last / 16) * 16
+	EndIf
+	Restoring = True
+	AddHeaderOption("$SHM_PageIgnored")
+	SetCursorPosition(1)
+	AddHeaderOption("" + (IgnoredStart + 1) + " - " + LastListed(count) + " / " + count)
+	SetCursorPosition(2)
+	Int index = 0
+	While index < 16 && IgnoredStart + index < count
+		If index == 8
+			SetCursorPosition(3)
+		EndIf
+		Listed[index] = ignored[IgnoredStart + index]
+		If Listed[index] != None
+			ManageOptions[index] = AddTextOption("" + (IgnoredStart + index + 1) + ". " + Listed[index].GetDisplayName(), "$SHM_Restore")
+		EndIf
+		index += 1
+	EndWhile
+	If count > 16
+		SetCursorPosition(18)
+		OptionPrevious = AddTextOption("$SHM_Previous", "", FlagFor(IgnoredStart > 0))
+		SetCursorPosition(19)
+		OptionNext = AddTextOption("$SHM_Next", "", FlagFor(IgnoredStart + 16 < count))
+	EndIf
+EndFunction
+
+Int Function LastListed(Int aiCount)
+	If IgnoredStart + 16 < aiCount
+		Return IgnoredStart + 16
+	EndIf
+	Return aiCount
+EndFunction
+
+; D093. An older stack can still call this with False.
+Function SetFamily(Bool abFilter)
+	Main.ApplyFamilyFilter()
+EndFunction
+
+; Index and name alone are not identities. The dialog can outlive a swap,
+; a dismissal or even a different actor taking the same name and place.
+Function ChangeMember(Int aiIndex)
+	If aiIndex < 0 || aiIndex >= Listed.Length || !Main.GroupFiltersAvailable()
+		Return
+	EndIf
+	Actor subject = Listed[aiIndex]
+	If subject == None
+		ForcePageReset()
+		Return
+	EndIf
+	Bool restore = Restoring
+	Int position = aiIndex
+	String question = "$SHM_AskIgnore{" + subject.GetDisplayName() + "}"
+	If restore
+		position += IgnoredStart
+		question = "$SHM_AskRestore{" + subject.GetDisplayName() + "}"
+	EndIf
+	If !ShowMessage(question, True, "$Yes", "$No")
+		Return
+	EndIf
+	Bool same = False
+	If restore
+		same = SameMember(Lodestone.GroupGetIgnored(), position, subject)
+	Else
+		same = SameMember(Lodestone.GroupGetMembers(), position, subject)
+	EndIf
+	If !same
+		ShowMessage("$SHM_Changed", False)
+	ElseIf Lodestone.GroupSetIgnored(subject, !restore)
+		Main.Log("group restore=" + restore + " position=" + (position + 1) + " done=True")
+		Main.RefreshBoard()
+	Else
+		Main.Log("group restore=" + restore + " position=" + (position + 1) + " done=False")
+		ShowMessage("$SHM_Refused", False)
+	EndIf
+	ForcePageReset()
+EndFunction
+
+; Do not cast None to an array while choosing a list. The saved menu
+; reference must still occupy the same place when confirmation returns.
+Bool Function SameMember(Actor[] akList, Int aiPosition, Actor akSubject)
+	If akSubject == None || aiPosition < 0 || aiPosition >= akList.Length
+		Return False
+	EndIf
+	Return akList[aiPosition] == akSubject
 EndFunction
 
 ; The choices in the order they are listed, as Lodestone counts them: 1 Shift,
@@ -283,8 +444,12 @@ Event OnOptionSelect(Int aiOption)
 		SetShow(Main.BoardOff)
 	ElseIf aiOption == OptionCombat
 		SetCombatOnly(!Main.BoardCombatOnly)
+	ElseIf aiOption == OptionPositions
+		SetPositions(!Main.BoardPositions)
 	ElseIf aiOption == OptionEffects
 		SetEffects(Main.BoardEffectsOff)
+	ElseIf aiOption == OptionSide
+		SetSide(!Main.BoardSideBySide)
 	ElseIf aiOption == OptionPortraits
 		SetPortraits(!Main.PortraitsOn)
 	ElseIf aiOption == OptionHideOwn
@@ -293,6 +458,14 @@ Event OnOptionSelect(Int aiOption)
 		SetOutline(!Main.OutlineEnabled)
 	ElseIf aiOption == OptionTrueHUD
 		SetTrueHUD(!Main.TrueHUDEnabled)
+	ElseIf aiOption == OptionPrevious && IgnoredStart >= 16
+		IgnoredStart -= 16
+		ForcePageReset()
+	ElseIf aiOption == OptionNext && IgnoredStart < 112
+		IgnoredStart += 16
+		ForcePageReset()
+	ElseIf ManageOptions.Find(aiOption) >= 0
+		ChangeMember(ManageOptions.Find(aiOption))
 	ElseIf aiOption == OptionSave
 		SaveSettings()
 	ElseIf aiOption == OptionLoad
@@ -350,6 +523,13 @@ Function SetCombatOnly(Bool abValue)
 	Main.Log("config combatonly=" + abValue)
 EndFunction
 
+Function SetPositions(Bool abValue)
+	Main.BoardPositions = abValue
+	Main.RefreshBoard()
+	SetToggleOptionValue(OptionPositions, abValue)
+	Main.Log("config positions=" + abValue)
+EndFunction
+
 Function SetEffects(Bool abValue)
 	Main.BoardEffectsOff = !abValue
 	Main.RefreshBoard()
@@ -393,8 +573,21 @@ EndFunction
 ; Sliders
 ;--------------------------------------------------------------
 
+Function SetSide(Bool abSide)
+	If abSide != Main.BoardSideBySide
+		Main.BoardSideBySide = abSide
+		Main.RestartBoard()
+		ForcePageReset()
+		Main.Log("config board side=" + abSide)
+	EndIf
+EndFunction
+
 Event OnOptionSliderOpen(Int aiOption)
-	If aiOption == OptionX
+	If aiOption == OptionX && Main.BoardSideBySide
+		SliderDialog(Main.BoardSideX, 0, -900, 900, 4)
+	ElseIf aiOption == OptionY && Main.BoardSideBySide
+		SliderDialog(Main.BoardSideUp, 0, -110, 800, 2)
+	ElseIf aiOption == OptionX
 		SliderDialog(Main.BoardX, 28, 0, 1900, 4)
 	ElseIf aiOption == OptionY
 		SliderDialog(Main.BoardY, 28, 0, 1000, 4)
@@ -416,10 +609,18 @@ EndEvent
 
 Function SetSlider(Int aiOption, Int aiValue)
 	If aiOption == OptionX
-		Main.BoardX = aiValue
+		If Main.BoardSideBySide
+			Main.BoardSideX = aiValue
+		Else
+			Main.BoardX = aiValue
+		EndIf
 		SetSliderOptionValue(aiOption, aiValue, "{0}")
 	ElseIf aiOption == OptionY
-		Main.BoardY = aiValue
+		If Main.BoardSideBySide
+			Main.BoardSideUp = aiValue
+		Else
+			Main.BoardY = aiValue
+		EndIf
 		SetSliderOptionValue(aiOption, aiValue, "{0}")
 	ElseIf aiOption == OptionScale
 		Main.BoardScale = aiValue
@@ -428,7 +629,11 @@ Function SetSlider(Int aiOption, Int aiValue)
 		Return
 	EndIf
 	Main.RefreshBoard()
-	Main.Log("config board x=" + Main.BoardX + " y=" + Main.BoardY + " scale=" + Main.BoardScale)
+	If Main.BoardSideBySide
+		Main.Log("config board side_x=" + Main.BoardSideX + " side_up=" + Main.BoardSideUp + " scale=" + Main.BoardScale)
+	Else
+		Main.Log("config board x=" + Main.BoardX + " y=" + Main.BoardY + " scale=" + Main.BoardScale)
+	EndIf
 EndFunction
 
 ;--------------------------------------------------------------
@@ -515,7 +720,36 @@ EndFunction
 ; order of the group
 ;--------------------------------------------------------------
 
+String Function StyleLabel(Int aiStyle)
+	If aiStyle == 1
+		Return "$SHM_Banner"
+	ElseIf aiStyle == 2
+		Return "$SHM_Watch"
+	EndIf
+	Return "$SHM_Classic"
+EndFunction
+
+Function SetStyle(Int aiStyle)
+	If aiStyle < 0 || aiStyle > 2 || aiStyle == Main.BoardStyle
+		Return
+	EndIf
+	Main.BoardStyle = aiStyle
+	Main.RestartBoard()
+	SetMenuOptionValue(OptionStyle, StyleLabel(aiStyle))
+	Main.Log("config board style=" + aiStyle)
+EndFunction
+
 Event OnOptionMenuOpen(Int aiOption)
+	If aiOption == OptionStyle
+		String[] styles = new String[3]
+		styles[0] = StyleLabel(0)
+		styles[1] = StyleLabel(1)
+		styles[2] = StyleLabel(2)
+		SetMenuDialogOptions(styles)
+		SetMenuDialogStartIndex(Main.BoardStyle)
+		SetMenuDialogDefaultIndex(0)
+		Return
+	EndIf
 	If aiOption == OptionRenderer
 		String[] renderers = new String[3]
 		renderers[0] = RendererLabel(0)
@@ -560,6 +794,10 @@ Function ModifierDialog(Int aiAction)
 EndFunction
 
 Event OnOptionMenuAccept(Int aiOption, Int aiIndex)
+	If aiOption == OptionStyle
+		SetStyle(aiIndex)
+		Return
+	EndIf
 	If aiOption == OptionRenderer
 		SetRenderer(aiIndex)
 		Return
@@ -577,7 +815,8 @@ Event OnOptionMenuAccept(Int aiOption, Int aiIndex)
 		Return
 	EndIf
 	Actor[] members = Lodestone.GroupGetMembers()
-	If position >= members.Length
+	If position >= members.Length || position >= Listed.Length || members[position] != Listed[position]
+		ForcePageReset()
 		Return
 	EndIf
 	Actor member = members[position]
@@ -614,6 +853,8 @@ Event OnOptionDefault(Int aiOption)
 		SetShow(True)
 	ElseIf aiOption == OptionCombat
 		SetCombatOnly(False)
+	ElseIf aiOption == OptionPositions
+		SetPositions(False)
 	ElseIf aiOption == OptionEffects
 		SetEffects(True)
 	ElseIf aiOption == OptionPortraits
@@ -624,8 +865,16 @@ Event OnOptionDefault(Int aiOption)
 		SetOutline(True)
 	ElseIf aiOption == OptionTrueHUD
 		SetTrueHUD(True)
+	ElseIf aiOption == OptionStyle
+		SetStyle(0)
+	ElseIf aiOption == OptionSide
+		SetSide(False)
 	ElseIf aiOption == OptionX || aiOption == OptionY
-		SetSlider(aiOption, 28)
+		If Main.BoardSideBySide
+			SetSlider(aiOption, 0)
+		Else
+			SetSlider(aiOption, 28)
+		EndIf
 	ElseIf aiOption == OptionScale
 		SetSlider(aiOption, 100)
 	ElseIf aiOption == OptionRenderer
@@ -672,8 +921,18 @@ Event OnOptionHighlight(Int aiOption)
 		SetInfoText("$SHM_HintShow")
 	ElseIf aiOption == OptionCombat
 		SetInfoText("$SHM_HintCombatOnly")
+	ElseIf aiOption == OptionStyle
+		SetInfoText("$SHM_HintStyle")
+	ElseIf aiOption == OptionPositions
+		SetInfoText("$SHM_HintPositions")
 	ElseIf aiOption == OptionEffects
-		SetInfoText("$SHM_HintEffects")
+		If Main.BoardStyle > 0
+			SetInfoText("$SHM_HintStyleEffects")
+		ElseIf Main.BoardSideBySide
+			SetInfoText("$SHM_HintSideEffects")
+		Else
+			SetInfoText("$SHM_HintEffects")
+		EndIf
 	ElseIf aiOption == OptionPortraits
 		If Lodestone.LivePortraitAvailable()
 			SetInfoText("$SHM_HintPortraits")
@@ -698,6 +957,12 @@ Event OnOptionHighlight(Int aiOption)
 		Else
 			SetInfoText("$SHM_HintLoad")
 		EndIf
+	ElseIf aiOption == OptionSide
+		SetInfoText("$SHM_HintSide")
+	ElseIf aiOption == OptionX && Main.BoardSideBySide
+		SetInfoText("$SHM_HintSideX")
+	ElseIf aiOption == OptionY && Main.BoardSideBySide
+		SetInfoText("$SHM_HintSideUp")
 	ElseIf aiOption == OptionX
 		SetInfoText("$SHM_HintPosX")
 	ElseIf aiOption == OptionY
@@ -708,6 +973,12 @@ Event OnOptionHighlight(Int aiOption)
 		SetInfoText("$SHM_HintNoBoard")
 	ElseIf aiOption == OptionRenderer
 		SetInfoText("$SHM_HintRenderer")
+	ElseIf ManageOptions.Find(aiOption) >= 0
+		If Restoring
+			SetInfoText("$SHM_HintRestore")
+		Else
+			SetInfoText("$SHM_HintIgnore")
+		EndIf
 	ElseIf MemberOptions.Find(aiOption) >= 0
 		SetInfoText("$SHM_HintMember")
 	ElseIf KeyOptions.Find(aiOption) >= 0

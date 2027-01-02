@@ -28,6 +28,9 @@
     "marked{i}": {"count": 8, "first": 1, "default": 0, "duration": 0.12, "curve": "ease-out"},
     "over{i}": {"count": 8, "first": 1, "default": 0, "duration": 0.12, "curve": "ease-out"},
     "face{i}": {"count": 8, "first": 1, "default": 0, "duration": 0.12, "curve": "ease-out"},
+    "spider{i}": {"count": 4, "first": 1, "default": 0},
+    "extra{i}": {"count": 8, "first": 1, "default": 0},
+    "wide{i}": {"count": 8, "first": 1, "default": 0},
     "place0x{i}": {"count": 8, "first": 1, "default": 300, "duration": 0.12, "curve": [0.22, 1, 0.36, 1]},
     "lit0x{i}": {"count": 8, "first": 1, "default": 0, "duration": 0.12, "curve": "ease-out"},
     "place1x{i}": {"count": 8, "first": 1, "default": 300, "duration": 0.12, "curve": [0.22, 1, 0.36, 1]},
@@ -62,6 +65,7 @@
     "lit15x{i}": {"count": 8, "first": 1, "default": 0, "duration": 0.12, "curve": "ease-out"}
   },
   "texts": {
+    "level{i}": {"count": 8, "first": 1, "default": "?"},
     "name{i}": {"count": 8, "first": 1, "default": ""},
     "effect0x{i}": {"count": 8, "first": 1, "default": ""},
     "effect1x{i}": {"count": 8, "first": 1, "default": ""},
@@ -144,40 +148,46 @@
               },
               {
                 "type": "group",
-                "x": 12,
-                "y": 14,
+                "y": 15,
                 "opacity": {"key": "marked{i}", "mul": -1, "add": 1},
                 "children": [
                   {
-                    "type": "polygon",
-                    "points": [[12.0, 1.0], [23.0, 12.0], [12.0, 23.0], [1.0, 12.0]],
-                    "color": "#08090BD9"
-                  },
-                  {
-                    "type": "line",
-                    "points": [[12.0, 1.0], [23.0, 12.0], [12.0, 23.0], [1.0, 12.0]],
-                    "closed": true,
-                    "thickness": 1.2,
-                    "color": "#D6CBB0BF",
-                    "visible": {"key": "hurt{i}", "mul": -1, "add": 0.5}
-                  },
-                  {
-                    "type": "line",
-                    "points": [[12.0, 1.0], [23.0, 12.0], [12.0, 23.0], [1.0, 12.0]],
-                    "closed": true,
-                    "thickness": 1.2,
-                    "color": "#FF5A46",
-                    "visible": "@hurt{i}"
+                    "type": "group",
+                    "x": {"key": "extra{i}", "mul": -2.5, "add": 11},
+                    "scaleX": {"key": "extra{i}", "mul": 0.19230769230769232, "add": 1},
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "points": [[5, 1], [21, 1], [25, 5], [25, 17], [21, 21], [5, 21], [1, 17], [1, 5]],
+                        "color": "#08090BD9"
+                      },
+                      {
+                        "type": "line",
+                        "points": [[5, 1], [21, 1], [25, 5], [25, 17], [21, 21], [5, 21], [1, 17], [1, 5]],
+                        "closed": true,
+                        "thickness": 1.2,
+                        "color": "#D6CBB0BF",
+                        "visible": {"key": "hurt{i}", "mul": -1, "add": 0.5}
+                      },
+                      {
+                        "type": "line",
+                        "points": [[5, 1], [21, 1], [25, 5], [25, 17], [21, 21], [5, 21], [1, 17], [1, 5]],
+                        "closed": true,
+                        "thickness": 1.2,
+                        "color": "#FF5A46",
+                        "visible": "@hurt{i}"
+                      }
+                    ]
                   },
                   {
                     "type": "text",
-                    "text": "{i}",
-                    "x": 12,
-                    "y": 12,
+                    "text": "@level{i}",
+                    "x": 24,
+                    "y": 11,
                     "align": "center",
                     "anchor": "middle",
                     "font": "shieldmates-alegreya-sans-bold",
-                    "size": 18,
+                    "size": 15.6,
                     "color": "#EFE9DA"
                   }
                 ],
@@ -219,40 +229,46 @@
               },
               {
                 "type": "group",
-                "x": 12,
-                "y": 14,
+                "y": 15,
                 "opacity": "@marked{i}",
                 "children": [
                   {
-                    "type": "polygon",
-                    "points": [[12.0, 1.0], [23.0, 12.0], [12.0, 23.0], [1.0, 12.0]],
-                    "color": "@tone"
-                  },
-                  {
-                    "type": "line",
-                    "points": [[12.0, 1.0], [23.0, 12.0], [12.0, 23.0], [1.0, 12.0]],
-                    "closed": true,
-                    "thickness": 1.2,
-                    "color": "#EAFAFF",
-                    "visible": {"key": "hurt{i}", "mul": -1, "add": 0.5}
-                  },
-                  {
-                    "type": "line",
-                    "points": [[12.0, 1.0], [23.0, 12.0], [12.0, 23.0], [1.0, 12.0]],
-                    "closed": true,
-                    "thickness": 1.2,
-                    "color": "#FF5A46",
-                    "visible": "@hurt{i}"
+                    "type": "group",
+                    "x": {"key": "extra{i}", "mul": -2.5, "add": 11},
+                    "scaleX": {"key": "extra{i}", "mul": 0.19230769230769232, "add": 1},
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "points": [[5, 1], [21, 1], [25, 5], [25, 17], [21, 21], [5, 21], [1, 17], [1, 5]],
+                        "color": "@tone"
+                      },
+                      {
+                        "type": "line",
+                        "points": [[5, 1], [21, 1], [25, 5], [25, 17], [21, 21], [5, 21], [1, 17], [1, 5]],
+                        "closed": true,
+                        "thickness": 1.2,
+                        "color": "#EAFAFF",
+                        "visible": {"key": "hurt{i}", "mul": -1, "add": 0.5}
+                      },
+                      {
+                        "type": "line",
+                        "points": [[5, 1], [21, 1], [25, 5], [25, 17], [21, 21], [5, 21], [1, 17], [1, 5]],
+                        "closed": true,
+                        "thickness": 1.2,
+                        "color": "#FF5A46",
+                        "visible": "@hurt{i}"
+                      }
+                    ]
                   },
                   {
                     "type": "text",
-                    "text": "{i}",
-                    "x": 12,
-                    "y": 12,
+                    "text": "@level{i}",
+                    "x": 24,
+                    "y": 11,
                     "align": "center",
                     "anchor": "middle",
                     "font": "shieldmates-alegreya-sans-bold",
-                    "size": 18,
+                    "size": 15.6,
                     "color": "@toneInk"
                   }
                 ],
@@ -266,6 +282,15 @@
                 "visible": "@face{i}",
                 "children": [
                   {"type": "rect", "x": 0, "y": 0, "w": 28, "h": 28, "color": "#08090B"},
+                  {
+                    "type": "image",
+                    "path": "SKSE/Plugins/Shieldmates/frost-spider.svg",
+                    "visible": "@spider{i}",
+                    "x": {"key": "spider{i}", "add": 15.0, "mul": -6.0},
+                    "y": {"key": "spider{i}", "add": 15.0, "mul": -6.0},
+                    "w": {"key": "spider{i}", "add": -2, "mul": 12},
+                    "h": {"key": "spider{i}", "add": -2, "mul": 12}
+                  },
                   {"type": "image", "path": "@portrait{i}", "x": 0, "y": 0, "w": 28, "h": 28},
                   {
                     "type": "line",
@@ -298,38 +323,46 @@
                     "color": "#FF5A46",
                     "visible": "@hurt{i}"
                   },
-                  {"type": "rect", "x": 15.5, "y": 15.5, "w": 12, "h": 12, "color": "#08090BE0", "radius": 2},
                   {
                     "type": "rect",
-                    "x": 15.5,
-                    "y": 15.5,
-                    "w": 12,
-                    "h": 12,
+                    "x": {"key": "extra{i}", "mul": -3, "add": 5},
+                    "y": 23,
+                    "w": {"key": "extra{i}", "mul": 6, "add": 18},
+                    "h": 14,
+                    "color": "#08090BE0",
+                    "radius": 2
+                  },
+                  {
+                    "type": "rect",
+                    "x": {"key": "extra{i}", "mul": -3, "add": 5},
+                    "y": 23,
+                    "w": {"key": "extra{i}", "mul": 6, "add": 18},
+                    "h": 14,
                     "color": "@tone",
                     "radius": 2,
                     "opacity": "@marked{i}"
                   },
                   {
                     "type": "text",
-                    "text": "{i}",
-                    "x": 21.5,
-                    "y": 21.5,
+                    "text": "@level{i}",
+                    "x": 14.0,
+                    "y": 30.0,
                     "align": "center",
                     "anchor": "middle",
                     "font": "shieldmates-alegreya-sans-bold",
-                    "size": 10.5,
+                    "size": 14.4,
                     "color": "#EFE9DA",
                     "opacity": {"key": "marked{i}", "mul": -1, "add": 1}
                   },
                   {
                     "type": "text",
-                    "text": "{i}",
-                    "x": 21.5,
-                    "y": 21.5,
+                    "text": "@level{i}",
+                    "x": 14.0,
+                    "y": 30.0,
                     "align": "center",
                     "anchor": "middle",
                     "font": "shieldmates-alegreya-sans-bold",
-                    "size": 10.5,
+                    "size": 14.4,
                     "color": "@toneInk",
                     "opacity": "@marked{i}"
                   }
@@ -825,30 +858,47 @@
               },
               {
                 "type": "group",
-                "x": 19,
-                "y": 11,
+                "y": 5,
                 "opacity": {"key": "marked{i}", "mul": -1, "add": 1},
                 "children": [
                   {
-                    "type": "polygon",
-                    "points": [[5.0, 0.42], [9.58, 5.0], [5.0, 9.58], [0.42, 5.0]],
-                    "color": "#08090BD9"
+                    "type": "group",
+                    "x": {"key": "extra{i}", "mul": -2.5, "add": 11},
+                    "scaleX": {"key": "extra{i}", "mul": 0.19230769230769232, "add": 1},
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "points": [[5, 1], [21, 1], [25, 5], [25, 17], [21, 21], [5, 21], [1, 17], [1, 5]],
+                        "color": "#08090BD9"
+                      },
+                      {
+                        "type": "line",
+                        "points": [[5, 1], [21, 1], [25, 5], [25, 17], [21, 21], [5, 21], [1, 17], [1, 5]],
+                        "closed": true,
+                        "thickness": 1.2,
+                        "color": "#D6CBB080",
+                        "visible": {"key": "hurt{i}", "mul": -1, "add": 0.5}
+                      },
+                      {
+                        "type": "line",
+                        "points": [[5, 1], [21, 1], [25, 5], [25, 17], [21, 21], [5, 21], [1, 17], [1, 5]],
+                        "closed": true,
+                        "thickness": 1.2,
+                        "color": "#FF5A46",
+                        "visible": "@hurt{i}"
+                      }
+                    ]
                   },
                   {
-                    "type": "line",
-                    "points": [[5.0, 0.42], [9.58, 5.0], [5.0, 9.58], [0.42, 5.0]],
-                    "closed": true,
-                    "thickness": 0.5,
-                    "color": "#D6CBB080",
-                    "visible": {"key": "hurt{i}", "mul": -1, "add": 0.5}
-                  },
-                  {
-                    "type": "line",
-                    "points": [[5.0, 0.42], [9.58, 5.0], [5.0, 9.58], [0.42, 5.0]],
-                    "closed": true,
-                    "thickness": 0.5,
-                    "color": "#FF5A46",
-                    "visible": "@hurt{i}"
+                    "type": "text",
+                    "text": "@level{i}",
+                    "x": 24,
+                    "y": 11,
+                    "align": "center",
+                    "anchor": "middle",
+                    "font": "shieldmates-alegreya-sans-bold",
+                    "size": 15.6,
+                    "color": "#EFE9DA"
                   }
                 ]
               },
@@ -888,30 +938,47 @@
               },
               {
                 "type": "group",
-                "x": 19,
-                "y": 11,
+                "y": 5,
                 "opacity": "@marked{i}",
                 "children": [
                   {
-                    "type": "polygon",
-                    "points": [[5.0, 0.42], [9.58, 5.0], [5.0, 9.58], [0.42, 5.0]],
-                    "color": "@tone"
+                    "type": "group",
+                    "x": {"key": "extra{i}", "mul": -2.5, "add": 11},
+                    "scaleX": {"key": "extra{i}", "mul": 0.19230769230769232, "add": 1},
+                    "children": [
+                      {
+                        "type": "polygon",
+                        "points": [[5, 1], [21, 1], [25, 5], [25, 17], [21, 21], [5, 21], [1, 17], [1, 5]],
+                        "color": "@tone"
+                      },
+                      {
+                        "type": "line",
+                        "points": [[5, 1], [21, 1], [25, 5], [25, 17], [21, 21], [5, 21], [1, 17], [1, 5]],
+                        "closed": true,
+                        "thickness": 1.2,
+                        "color": "#EAFAFF",
+                        "visible": {"key": "hurt{i}", "mul": -1, "add": 0.5}
+                      },
+                      {
+                        "type": "line",
+                        "points": [[5, 1], [21, 1], [25, 5], [25, 17], [21, 21], [5, 21], [1, 17], [1, 5]],
+                        "closed": true,
+                        "thickness": 1.2,
+                        "color": "#FF5A46",
+                        "visible": "@hurt{i}"
+                      }
+                    ]
                   },
                   {
-                    "type": "line",
-                    "points": [[5.0, 0.42], [9.58, 5.0], [5.0, 9.58], [0.42, 5.0]],
-                    "closed": true,
-                    "thickness": 0.5,
-                    "color": "#EAFAFF",
-                    "visible": {"key": "hurt{i}", "mul": -1, "add": 0.5}
-                  },
-                  {
-                    "type": "line",
-                    "points": [[5.0, 0.42], [9.58, 5.0], [5.0, 9.58], [0.42, 5.0]],
-                    "closed": true,
-                    "thickness": 0.5,
-                    "color": "#FF5A46",
-                    "visible": "@hurt{i}"
+                    "type": "text",
+                    "text": "@level{i}",
+                    "x": 24,
+                    "y": 11,
+                    "align": "center",
+                    "anchor": "middle",
+                    "font": "shieldmates-alegreya-sans-bold",
+                    "size": 15.6,
+                    "color": "@toneInk"
                   }
                 ]
               },

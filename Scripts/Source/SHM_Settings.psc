@@ -1,5 +1,5 @@
 Scriptname SHM_Settings Hidden
-{Shieldmates: the settings file. Nothing else here talks to PapyrusUtil, which is
+{Shieldmates: optional data and the settings file. Nothing else here talks to PapyrusUtil, which is
 optional: ask SHM_Main.SettingsAvailable() before calling any of these. The file
 is Data/SKSE/Plugins/Shieldmates_User.json.}
 
@@ -26,7 +26,15 @@ EndFunction
 ; Marks the file as complete and puts it on the disk. What is only written would
 ; be gone with the next load.
 Bool Function Commit() Global
+	; D093. Drop the obsolete key only on an explicit save, never on import.
+	JsonUtil.UnsetIntValue(FileName(), "shm_family_off")
 	Write("format", 1)
 	Write("saved", 1)
 	Return JsonUtil.Save(FileName())
+EndFunction
+
+; Beastmaster keeps its pet's progression on the actor and removes the key
+; on release. A missing value must fall back to the actor's own level.
+Int Function PetLevel(Actor akPet) Global
+	Return StorageUtil.GetIntValue(akPet, "Beastmaster.level", 0)
 EndFunction

@@ -20,7 +20,7 @@ body { font-family: "Shieldmates Board", "Segoe UI", "Microsoft YaHei", "Malgun 
 svg { display: block; overflow: visible; }
 
 /* A row sits at its own offset, so the others can close the gap of one that left. */
-.row { position: absolute; left: 0; top: 0; width: 100%; height: 52rem;
+.row { --extra: 0; position: absolute; left: 0; top: 0; width: 100%; height: 52rem;
   transition: opacity 0.15s ease-out, transform 0.18s var(--out); }
 .row.small { height: 31rem; }
 .row > *, .mark > *, .over > * { position: absolute; }
@@ -47,18 +47,16 @@ svg { display: block; overflow: visible; }
 .warm { background: linear-gradient(90deg, rgba(84, 72, 46, 0.5), rgba(84, 72, 46, 0.42) 55%, rgba(84, 72, 46, 0.14)); }
 .over .line { background: linear-gradient(90deg, rgba(255, 244, 214, 0.95), rgba(255, 244, 214, 0.15)); }
 
-.gem, .number { left: 12rem; top: 14rem; width: 24rem; height: 24rem; }
+/* One or two digits share the narrow plate. Extra digits grow it about its center. */
+.gem, .number { left: calc(11rem - 2.5rem * var(--extra)); top: 15rem; width: calc(26rem + 5rem * var(--extra)); height: 22rem; }
 .gem path { fill: rgba(8, 9, 11, 0.85); stroke: rgba(var(--line), 0.75); stroke-width: 1.2; }
 .mark .gem path { fill: rgb(var(--hl)); stroke: #eafaff; }
 .hurt .gem path { stroke: #ff5a46; }
-.number { line-height: 24rem; text-align: center; font-size: 15rem; }
+.number { line-height: 22rem; text-align: center; font-size: 13rem; }
 .mark .number { color: var(--hl-ink); }
-.small .gem { left: 19rem; top: 11rem; width: 10rem; height: 10rem; }
-.small .number { display: none; }
+.small .gem, .small .number { top: 5rem; }
 
-/* A face in place of the diamond, in the four large rows when Live Portraits makes
-   one: square, in the space of the diamond, framed in the color of the state, with
-   the number small in the corner. Without a face the row is what it was. */
+/* Center the number under a live portrait without covering the face. */
 .face { display: none; left: 10rem; top: 12rem; width: 28rem; height: 28rem; background: #08090b; }
 .faced .face { display: block; animation: face-in 0.12s ease-out; }
 .faced .gem, .faced .number { display: none; }
@@ -68,10 +66,19 @@ svg { display: block; overflow: visible; }
 .fight .ring { border-color: #e9e2d0; }
 .selected .ring { border-color: rgb(var(--hl)); border-width: 2.2rem; }
 .hurt .ring { border-color: #ff5a46; border-width: 1.6rem; }
-.tag { left: 16rem; top: 16rem; width: 12rem; height: 12rem; line-height: 12rem; text-align: center; font-size: 10.5rem;
+.tag { left: calc(5rem - 3rem * var(--extra)); top: 23rem; width: calc(18rem + 6rem * var(--extra));
+  height: 14rem; line-height: 14rem; text-align: center; font-size: 12rem;
   background: rgba(8, 9, 11, 0.88); border-radius: 2rem; color: #efe9da; }
 .selected .tag { background: rgb(var(--hl)); color: var(--hl-ink); }
 .face > * { position: absolute; }
+.spider { display: none; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 10rem; height: 10rem; }
+.has-spider .spider { display: block; }
+.waiting .spider { width: 22rem; height: 22rem; }
+.waiting .photo { display: none; }
+.banner .spider { width: 30rem; height: 30rem; }
+.banner .waiting .spider { width: 56rem; height: 56rem; }
+.watch .spider { width: 22rem; height: 22rem; }
+.watch .waiting .spider { width: 42rem; height: 42rem; }
 
 .head { left: 47rem; right: 22rem; top: 5rem; height: 23rem; display: flex; align-items: center; }
 .name { flex: 1 1 0; min-width: 0; height: 23rem; line-height: 23rem; font-size: 19rem; white-space: pre;
@@ -120,6 +127,77 @@ svg { display: block; overflow: visible; }
 .small .fx { width: 13rem; height: 13rem; }
 .small .fx.bad { top: 14rem; }
 
+/* Two independent lines share a bottom center. The upper one leaves room
+   below it for the effects of the large cards, even with all eight lit. */
+#board.side { width: 0; }
+.side .row { width: 240rem; }
+.side .back { background: linear-gradient(90deg, rgba(6,7,9,0.8), rgba(6,7,9,0.62) 60%, rgba(6,7,9,0.4)); }
+.side .line { background: linear-gradient(90deg, rgba(var(--line),0.42), rgba(var(--line),0.14)); }
+.side .mark .line { background: linear-gradient(90deg, rgba(var(--hl),0.95), rgba(var(--hl),0.3)); }
+.side .head { right: 8rem; }
+.side .bar, .side .thin.right { right: 14rem; }
+.side .tip.end { right: 7.5rem; }
+.side .thin { width: 84.5rem; }
+.side .glow { right: 7rem; }
+.side .effects { left: 0; top: -23rem; }
+.side .fx.bad { top: 0; left: 154rem; }
+.side .small .effects { top: -15rem; }
+.side .small .fx.bad { top: 0; left: 182rem; }
+
+/* Banner and Watch keep the same status, bars and portrait as Classic. */
+.shield, .plate, .initial, .badge { display: none; }
+.styled .shield { display: block; left: 0; top: 0; width: 100%; height: 100%; }
+.styled .faced .initial { display: none; }
+.styled .back, .styled .warm, .styled .line, .styled .gem, .styled .number, .styled .mark,
+.styled .over, .styled .face .ring, .styled .face .tag, .styled .tip { display: none; }
+.styled .plate { display: block; left: 0; top: 0; width: 100%; height: 100%; }
+.styled .frame { fill: #b7ad90; }
+.styled .lining { fill: #10171e; }
+.styled .strong { opacity: 0; fill: rgb(var(--hl)); transition: opacity 0.12s ease-out; }
+.styled .hover .frame { fill: #fff4d6; }
+.styled .selected .strong { opacity: 1; }
+.styled .selected .lining { fill: #103844; }
+.styled .initial, .styled .badge { display: block; text-align: center; text-shadow: 0 1rem 2rem #000; }
+.styled .initial { font-size: 32rem; color: #f2dec0; overflow: hidden; white-space: nowrap; }
+.styled .initial.word { font-size: 16rem; text-overflow: ellipsis; }
+.styled .initial .rune { position: absolute; width: 28rem; height: 28rem; top: 50%; left: 50%;
+  margin: -14rem; fill: #08090b; stroke: #d6cbb0; stroke-width: 1.3; }
+.styled .badge { background: #101619; box-shadow: 0 0 0 var(--hair) #cabd99; }
+.styled .hover .badge { box-shadow: 0 0 0 2rem #fff4d6; }
+.styled .selected .badge { background: rgb(var(--hl)); color: var(--hl-ink); text-shadow: none; }
+.styled .photo { width: 100%; height: 100%; }
+.styled .head { left: 0; top: 0; right: 0; height: 100%; justify-content: flex-end; align-items: flex-start; }
+.styled .icon { flex: 0 0 19rem; width: 19rem; height: 19rem; margin-left: 1rem; background: rgba(16,20,25,0.72); }
+.styled .name { position: absolute; margin: 0; padding: 0; text-align: center; font-size: 18rem; color: #fff; }
+.styled .bar { background: #310f10; box-shadow: none; }
+.styled .health { background: linear-gradient(#ee8a72, #e95f4b 25%); }
+.styled .low .bar { background: #69191b; }
+.styled .low .health { background: #ffbe91; }
+#board.styled .effects { top: 0; left: 0; }
+#board.styled .fx { top: 0; left: 0; width: 18rem; height: 18rem; }
+.banner .row { width: 116rem; height: 164rem; }
+.banner .face, .banner .initial { left: 12rem; top: 8rem; width: 91rem; height: 91rem; line-height: 91rem; }
+.banner .badge { left: 7rem; top: 8rem; width: calc(24rem + 10rem * var(--extra)); height: 24rem; line-height: 24rem; font-size: 17rem; }
+.banner .icon { margin-top: 8rem; }
+.banner .head { right: 8rem; }
+.banner .name { left: 6rem; width: 96rem; top: 78rem; padding: 10rem 4rem 0; background: linear-gradient(transparent,#060b10 55%); }
+.banner .bar { top: 114rem; left: 9rem; right: 9rem; height: 10rem; }
+.banner .glow { top: 107rem; left: 2rem; right: 2rem; height: 24rem; }
+.banner .thin { top: 128rem; width: 43rem; }
+.banner .thin.left { left: 12rem; background: #183049; }
+.banner .thin.right { right: 12rem; background: #162d1c; }
+.watch .row { width: 80rem; height: 80rem; }
+.watch .face, .watch .initial { left: 5rem; top: 5rem; width: 70rem; height: 64rem; line-height: 64rem; }
+.watch .initial { line-height: 74rem; }
+.watch .badge { bottom: 2rem; left: 0; width: calc(21rem + 8rem * var(--extra)); height: 21rem; line-height: 21rem; font-size: 15rem; }
+.watch .wide .badge { bottom: 13rem; height: 16rem; line-height: 16rem; }
+.watch .name, .watch .thin { display: none; }
+.watch .selected .name { display: block; top: 84rem; width: 124rem; left: -32rem; padding: 0 10rem;
+  background: linear-gradient(90deg,transparent,#09151d 17%,#09151d 83%,transparent); }
+.watch .bar { left: 22rem; right: 9rem; top: 69rem; height: 6rem; }
+.watch .glow { left: 15rem; right: 2rem; top: 62rem; height: 20rem; }
+.watch .face { clip-path: polygon(18% 0,82% 0,100% 18%,100% 82%,82% 100%,18% 100%,0 82%,0 18%); }
+
 /* Values that must not travel: first paint, a new place, another member. */
 .still, .still * { transition: none !important; }
 
@@ -134,11 +212,13 @@ svg { display: block; overflow: visible; }
 <script>
 "use strict";
 // Driven from outside. Every function takes one string:
-//   SHM_Config("x,y,scalePercent,color,farDistance")
+//   SHM_Config("x,y,scalePercent,color,farDistance[,side,sideX,sideUp[,style]]")
 //   SHM_Names("name\tname\t...")            by position, 8 entries
+//   SHM_Levels("25,25,?,100,...")         display only, never an index for a click
 //   SHM_Status("h,m,s,flags,distance;...")  by position, percentages, 8 entries
 //   SHM_Effects("1,4,0,0,51,0,0,0;...")     by position, 4 good then 4 bad, 8 entries
 //   SHM_Selected("3")                       position 0 to 7, -1 for none
+//   SHM_Spiders("0,1,0,0")                 emblem behind the live picture
 //   SHM_Portraits("url\turl\turl\turl")    the face of positions 0 to 3, "" for the number
 //   LodestoneCursor("x,y,state")            fractions of the screen; state on, move, click or off
 // Calls out, when the host has registered it:
@@ -147,6 +227,9 @@ svg { display: block; overflow: visible; }
   var COUNT = 8;
   var LARGE = 4;
   var WIDTH = 312;
+  var CARD = 240, GAP = 12;
+  var BANNER = { width: 116, height: 164, pitch: 134, rise: 212, column: 144 };
+  var WATCH = { width: 80, height: 80, pitch: 98, rise: 156, column: 152 };
   // Height of a row and the gap under it, in rem.
   var STEP = { large: [52, 5], small: [31, 3] };
   // From one effect to the next, in rem, and how long one takes to fade.
@@ -158,7 +241,18 @@ svg { display: block; overflow: visible; }
   // The board refreshes twice a second; a longer silence means it was hidden.
   var SILENCE_MS = 1500;
 
-  var DIAMOND = '<svg class="gem" viewBox="0 0 24 24"><path d="M12 1L23 12L12 23L1 12Z"/></svg>';
+  var SPIDER = '<svg xmlns="http://www.w3.org/2000/svg" class="spider" viewBox="0 0 64 64">' +
+    '<g fill="#D2AE71">' +
+    '<path d="M27 34 15 24 11 14 22 1 17 15 21 22 29 28ZM24 39 9 34 1 24 4 10 6 22 13 29 26 34ZM25 44 12 45 6 50 0 58 4 46 10 40 24 39ZM27 48 21 53 19 63 16 54 18 49 24 44Z"/>' +
+    '<path d="M37 34 49 24 53 14 42 1 47 15 43 22 35 28ZM40 39 55 34 63 24 60 10 58 22 51 29 38 34ZM39 44 52 45 58 50 64 58 60 46 54 40 40 39ZM37 48 43 53 45 63 48 54 46 49 40 44Z"/>' +
+    '</g>' +
+    '<path fill="#F6DFC0" d="M32 4 40 10 42 19 37 29 27 29 22 19 24 10Z"/>' +
+    '<path fill="#83502E" d="M32 8 36 17 32 25 28 17Z"/>' +
+    '<path fill="#F2CC8E" d="M32 30 41 33 43 41 38 48 39 54 34 59 35 51 32 49 29 51 30 59 25 54 26 48 21 41 23 33Z"/>' +
+    '<path fill="#291B18" d="M24 38 30 39 30 43 26 43ZM40 38 34 39 34 43 38 43Z"/>' +
+    '</svg>';
+  var PLATE = '<svg class="gem" viewBox="0 0 26 22" preserveAspectRatio="none">' +
+    '<path d="M5 1H21L25 5V17L21 21H5L1 17V5Z"/></svg>';
   var TIP = ' viewBox="0 0 9 9"><path d="M4.5 0L9 4.5L4.5 9L0 4.5Z" fill="#d6cbb0" stroke="#15130f" stroke-width="0.9"/></svg>';
   var LINES = '<div class="line top"></div><div class="line bottom"></div>';
   var ICONS = {
@@ -221,23 +315,37 @@ svg { display: block; overflow: visible; }
       "<g " + PAINT[kind] + ">" + ICONS[kind] + "</g>" + (kind === "bleed" ? SHINE : "") + "</svg>";
   }
 
+  function plate(style) {
+    var watch = style === WATCH;
+    function shape(c, inset) {
+      var right = style.width - inset, bottom = style.height - inset;
+      var p = watch ? [[14+inset, inset], [66-inset, inset], [right,14+inset], [right,66-inset],
+        [66-inset,bottom], [14+inset,bottom], [inset,66-inset], [inset,14+inset]] :
+        [[inset,inset], [right,inset], [right,136-inset], [58,bottom], [inset,136-inset]];
+      return '<polygon class="' + c + '" points="' + p.join(" ") + '"/>';
+    }
+    return '<svg class="plate" viewBox="0 0 ' + style.width + ' ' + style.height + '">' +
+      shape("frame", 0) + shape("lining", 2) + shape("strong", 0) + shape("lining", 4) + '</svg>';
+  }
+
   function build() {
     for (var i = 0; i < COUNT; i++) {
       var number = '<div class="number">' + (i + 1) + "</div>";
       var root = document.createElement("div");
       root.className = "row off" + (i >= LARGE ? " small" : "");
-      root.innerHTML = '<div class="back"></div><div class="warm"></div>' + LINES + DIAMOND + number +
-        '<div class="mark"><div class="tint"></div>' + LINES + '<div class="edge"></div>' + DIAMOND + number + "</div>" +
+      root.innerHTML = '<div class="shield"></div><div class="initial"></div>' +
+        '<div class="back"></div><div class="warm"></div>' + LINES + PLATE + number +
+        '<div class="mark"><div class="tint"></div>' + LINES + '<div class="edge"></div>' + PLATE + number + "</div>" +
         '<div class="over">' + LINES + "</div>" +
         '<div class="glow"></div>' +
-        (i < LARGE ? '<div class="face"><img class="photo" alt="">' +
+        (i < LARGE ? '<div class="face">' + SPIDER + '<img class="photo" alt="">' +
           '<div class="ring"></div><div class="tag">' + (i + 1) + "</div></div>" : "") +
         '<div class="head"><div class="name"></div>' + icon("far") + icon("bleed") + icon("down") + icon("combat") + "</div>" +
         '<div class="bar"><div class="fill trail"></div><div class="fill health"></div></div>' +
         '<svg class="tip start"' + TIP + '<svg class="tip end"' + TIP +
         '<div class="thin left"><div class="fill magicka"></div></div>' +
         '<div class="thin right"><div class="fill stamina"></div></div>' +
-        '<div class="effects"></div>';
+        '<div class="badge">' + (i + 1) + '</div><div class="effects"></div>';
       board.appendChild(root);
       var row = { root: root, shown: false, name: "", top: 0, trail: 0, trailUntil: 0,
         height: i < LARGE ? STEP.large[0] : STEP.small[0], gap: i < LARGE ? STEP.large[1] : STEP.small[1],
@@ -246,6 +354,9 @@ svg { display: block; overflow: visible; }
         row.parts[part] = root.querySelector("." + part);
       });
       rows.push(row);
+      row.labels = root.querySelectorAll(".number, .tag, .badge");
+      row.initial = root.querySelector(".initial");
+      row.shield = root.querySelector(".shield");
     }
     // The tip of the arrow is the corner of the box.
     pointer.innerHTML = '<svg viewBox="3 2 26 26"><path d="M3 3.6L21 12.6L13 15.1L10 23.1Z" fill="#000" stroke="#000" ' +
@@ -264,12 +375,35 @@ svg { display: block; overflow: visible; }
     return window.innerHeight / 1080;
   }
 
+  function originX() {
+    return config.side ? window.innerWidth / 2 + config.sideX * unit() : config.left * unit();
+  }
+
+  function originY() {
+    return config.side ? window.innerHeight - (110 + config.sideUp) * unit() : config.top * unit();
+  }
+
   function layout() {
     still(board, function () {
       document.documentElement.style.fontSize = (unit() * config.scale) + "px";
       // Position is given in 1080 line pixels and does not grow with the scale.
-      board.style.left = (config.left * unit()) + "px";
-      board.style.top = (config.top * unit()) + "px";
+      board.style.left = originX() + "px";
+      board.style.top = originY() + "px";
+      board.classList.toggle("side", !!config.side && !config.style);
+      board.classList.toggle("styled", !!config.style);
+      board.classList.toggle("banner", config.style === BANNER);
+      board.classList.toggle("watch", config.style === WATCH);
+      rows.forEach(function (row, index) {
+        if (row.style !== config.style) {
+          row.style = config.style;
+          row.shield.innerHTML = config.style ? plate(config.style) : "";
+          row.height = config.style ? config.style.height : (index < LARGE ? STEP.large[0] : STEP.small[0]);
+          row.placed = false;
+          setName(row, row.name);
+          positionEffects(row);
+        }
+      });
+      stack();
     });
     pointer.style.width = pointer.style.height = (26 * unit()) + "px";
   }
@@ -280,7 +414,7 @@ svg { display: block; overflow: visible; }
     var b = value & 255;
     var style = document.documentElement.style;
     style.setProperty("--hl", r + ", " + g + ", " + b);
-    // The number inside the filled diamond stays readable on a dark color.
+    // The number inside the filled plate stays readable on a dark color.
     style.setProperty("--hl-ink", 0.299 * r + 0.587 * g + 0.114 * b > 110 ? "#06151d" : "#ffffff");
   }
 
@@ -332,16 +466,84 @@ svg { display: block; overflow: visible; }
     row.face = url;
     row.parts.photo.removeAttribute("src");
     if (url) { row.parts.photo.setAttribute("src", url); }
-    row.root.classList.toggle("faced", url !== "");
+    row.root.classList.toggle("faced", url !== "" || !!row.spider);
+    row.root.classList.toggle("has-spider", !!row.spider);
+    row.root.classList.toggle("waiting", !!row.spider && !url);
+  }
+
+  function setNumber(row, text) {
+    var n = Number(text);
+    var label = n > 0 && n <= 65535 && Math.floor(n) === n ? String(n) : "?";
+    if (row.number === label) { return; }
+    row.number = label;
+    row.root.classList.toggle("wide", label.length > 2);
+    row.root.style.setProperty("--extra", String(Math.max(0, label.length - 2)));
+    for (var i = 0; i < row.labels.length; i++) { row.labels[i].textContent = label; }
   }
 
   function setName(row, name) {
     row.name = name;
     row.parts.name.textContent = name;
+    if (config.style) {
+      var first = name.charAt(0);
+      var word = !/^[a-z0-9]$/i.test(first);
+      row.initial.classList.toggle("word", word && config.style === WATCH);
+      if (word && (config.style === BANNER || !name)) {
+        row.initial.innerHTML = '<svg class="rune" viewBox="0 0 28 28"><path d="M14 1L27 14L14 27L1 14Z"/></svg>';
+      } else {
+        row.initial.textContent = word ? name : first.toUpperCase();
+      }
+    }
+  }
+
+  function styledStack(style) {
+    var scale = config.scale;
+    var per = style === WATCH ? (scale <= 1.1 ? 6 : scale <= 1.3 ? 5 : 4) : (scale <= 1.2 ? 4 : 3);
+    var index = 0;
+    rows.forEach(function (row, i) {
+      if (!row.shown) { return; }
+      var x, y;
+      if (config.side) {
+        var first = i < LARGE ? 0 : LARGE;
+        var on = rows.slice(first, first + LARGE).filter(function (item) { return item.shown; });
+        x = (on.indexOf(row) - (on.length - 1) / 2) * style.pitch - style.width / 2;
+        y = -style.height - (first ? style.rise : 0);
+      } else {
+        x = Math.floor(index / per) * style.column + (style === WATCH ? 32 : 0);
+        y = 42 + (index % per) * style.rise;
+      }
+      if (!row.placed || row.left !== x || row.top !== y) {
+        row.left = x;
+        row.top = y;
+        row.placed = true;
+        row.root.style.transform = "translate(" + x + "rem," + y + "rem)";
+      }
+      index++;
+    });
   }
 
   // Rows stack with no hole. One that left keeps its place while it fades.
+  function line(first, bottom) {
+    var visible = rows.slice(first, first + LARGE).filter(function (row) { return row.shown; });
+    var left = -(visible.length * (CARD + GAP) - GAP) / 2;
+    visible.forEach(function (row) {
+      if (!row.placed || row.left !== left || row.top !== bottom - row.height) {
+        row.left = left;
+        row.top = bottom - row.height;
+        row.placed = true;
+        row.root.style.transform = "translate(" + left + "rem," + row.top + "rem)";
+      }
+      left += CARD + GAP;
+    });
+  }
+
   function stack() {
+    if (config.style) { styledStack(config.style); return; }
+    if (config.side) {
+      line(0, 0);
+      line(LARGE, -83);
+      return;
+    }
     var top = 0;
     rows.forEach(function (row) {
       if (!row.shown) { return; }
@@ -351,6 +553,28 @@ svg { display: block; overflow: visible; }
         row.root.style.transform = "translateY(" + top + "rem)";
       }
       top += row.height + row.gap;
+    });
+  }
+
+  function positionEffects(row) {
+    if (!config.style) {
+      // Restore even icons still fading on a hidden card. The next status
+      // can light them again at the same slot without updating their place.
+      Object.keys(row.drawn).forEach(function (kind) {
+        var one = row.drawn[kind];
+        one.node.style.transform = "translateX(" + one.place * row.step + "rem)";
+      });
+      return;
+    }
+    var active = row.effects.filter(function (kind) { return !!EFFECTS[kind]; });
+    var split = active.length > 4;
+    active.forEach(function (kind, index) {
+      var one = row.drawn[kind];
+      if (!one) { return; }
+      var line = split ? active.filter(function (k) { return (k < 50) === (kind < 50); }) : active;
+      var x = (config.style.width - 18) / 2 + (line.indexOf(kind) - (line.length - 1) / 2) * 20;
+      var y = split && kind < 50 ? -42 : -22;
+      one.node.style.transform = "translate(" + x + "rem," + y + "rem)";
     });
   }
 
@@ -384,9 +608,10 @@ svg { display: block; overflow: visible; }
       }
       if (one.place !== wanted[kind]) {
         one.place = wanted[kind];
-        one.node.style.transform = "translateX(" + one.place * row.step + "rem)";
+        if (!config.style) { one.node.style.transform = "translateX(" + one.place * row.step + "rem)"; }
       }
     });
+    if (config.style) { positionEffects(row); }
     // Seen once at zero, or it would be there with no fade.
     if (fresh.length) { void board.offsetWidth; }
     fresh.forEach(function (node) { node.classList.add("on"); });
@@ -400,13 +625,25 @@ svg { display: block; overflow: visible; }
 
   // From the numbers of the layout: asking the page for boxes every frame would
   // force it to lay out every frame.
-  function rowAt(x, y) {
+  function rowAt(x, y, click) {
+    // A click can land mid-transition. Read painted boxes just for that event,
+    // front to back, so a moving card cannot select the one on its way in.
+    if (config.style && click) {
+      for (var j = COUNT - 1; j >= 0; j--) {
+        if (!rows[j].shown) { continue; }
+        var box = rows[j].root.getBoundingClientRect();
+        if (x >= box.left && x < box.right && y >= box.top && y < box.bottom) { return j; }
+      }
+      return -1;
+    }
     var rem = unit() * config.scale;
-    var left = (x - config.left * unit()) / rem;
-    var top = (y - config.top * unit()) / rem;
-    if (left < 0 || left >= WIDTH) { return -1; }
+    var left = (x - originX()) / rem;
+    var top = (y - originY()) / rem;
     for (var i = 0; i < COUNT; i++) {
-      if (rows[i].shown && top >= rows[i].top && top < rows[i].top + rows[i].height) { return i; }
+      var row = rows[i];
+      var start = config.style || config.side ? row.left : 0;
+      if (row.shown && top >= row.top && top < row.top + row.height &&
+          left >= start && left < start + (config.style ? config.style.width : config.side ? CARD : WIDTH)) { return i; }
     }
     return -1;
   }
@@ -419,6 +656,10 @@ svg { display: block; overflow: visible; }
     if (!shown) {
       row.root.classList.add("off");
       return false;
+    }
+    if (row.nextNumber !== undefined) {
+      setNumber(row, row.nextNumber);
+      row.nextNumber = undefined;
     }
     if (row.next !== undefined) {
       if (row.next !== row.name) { row.other = true; }
@@ -441,8 +682,10 @@ svg { display: block; overflow: visible; }
       }
     }
     if (row.nextFace !== undefined) {
+      var changedSpider = row.spider !== row.nextSpider;
+      row.spider = row.nextSpider;
       // A hidden board loses its pictures, so a face is set again when the board comes back.
-      if (row.nextFace !== row.face || instant) { setFace(row, row.nextFace); }
+      if (row.nextFace !== row.face || changedSpider || instant) { setFace(row, row.nextFace); }
       row.nextFace = undefined;
     }
     if (instant) {
@@ -483,12 +726,20 @@ svg { display: block; overflow: visible; }
     config.top = v[1] || 0;
     config.scale = v[2] / 100 || 1;
     config.far = v[4];
+    config.side = v[5] === 1;
+    config.sideX = v[6] || 0;
+    config.sideUp = v[7] || 0;
+    config.style = v[8] === 1 ? BANNER : v[8] === 2 ? WATCH : null;
     paintColor(v[3] >>> 0);
     layout();
   };
 
-  // A name waits for the status that comes with it: an emptied place keeps its
-  // name while it fades, and another member in the same place starts level.
+  // Labels wait for the matching status. Rows keep them while fading out.
+  window.SHM_Levels = function (text) {
+    var numbers = String(text).split(",");
+    rows.forEach(function (row, i) { row.nextNumber = numbers[i] || "?"; });
+  };
+
   window.SHM_Names = function (text) {
     if (!changed("names", String(text))) { return; }
     var names = last.names.split("\t");
@@ -504,6 +755,11 @@ svg { display: block; overflow: visible; }
 
   // Waits for the status too. No check for a repeat: the page sets the picture
   // again by itself when the board comes back.
+  window.SHM_Spiders = function (text) {
+    var flags = String(text).split(",");
+    rows.forEach(function (row, i) { if (i < LARGE) { row.nextSpider = flags[i] === "1"; } });
+  };
+
   window.SHM_Portraits = function (text) {
     var faces = String(text).split("\t");
     rows.forEach(function (row, i) { if (i < LARGE) { row.nextFace = faces[i] || ""; } });
@@ -545,7 +801,7 @@ svg { display: block; overflow: visible; }
     var x = Number(v[0]) * window.innerWidth;
     var y = Number(v[1]) * window.innerHeight;
     pointer.style.transform = "translate(" + x + "px, " + y + "px)";
-    var index = rowAt(x, y);
+    var index = rowAt(x, y, v[2] === "click");
     hover(index);
     if (v[2] === "click" && index >= 0 && typeof window.SHM_RowClick === "function") {
       window.SHM_RowClick(String(index));
